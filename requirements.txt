@@ -1,0 +1,7 @@
+numpy
+pillow
+requests
+rasterio      # 衛星画像(COG)の読み込み。Windowsでもpipで入ります
+scipy         # 変化領域のラベリング
+adaption      # Adaption公式SDK
+google-genai  # Gemini API（候補を画像で確かめる verify_vlm.py）

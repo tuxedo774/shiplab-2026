@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2026年の地球、変わったところ</title>
+<style>
+  :root { --bg:#0b1220; --panel:#121b2e; --line:#24324d; --text:#e6ecf5; --sub:#8ea0bd; --accent:#ffb020; --ok:#4cd58a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif; }
+  header { padding:18px 24px 10px; display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:22px; letter-spacing:.04em; }
+  h1 span { color:var(--accent); }
+  .tabs { display:flex; gap:8px; padding:0 24px 12px; flex-wrap:wrap; }
+  .tab { border:1px solid var(--line); background:var(--panel); color:var(--sub); padding:6px 12px;
+         border-radius:6px; cursor:pointer; font-size:14px; }
+  .tab.on { color:var(--text); border-color:var(--accent); }
+  main { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(320px,1fr); gap:16px; padding:0 24px 16px; }
+  .viewer { position:relative; background:#000; border:1px solid var(--line); border-radius:8px; overflow:hidden;
+            user-select:none; }
+  .viewer img { display:block; width:100%; image-rendering:pixelated; }
+  .viewer .after { position:absolute; inset:0; clip-path:inset(0 0 0 50%); }
+  .viewer .over { position:absolute; inset:0; opacity:0; transition:opacity .3s; }
+  .viewer.showover .over { opacity:.85; }
+  .handle { position:absolute; top:0; bottom:0; width:2px; background:#fff; left:50%; cursor:ew-resize; }
+  .handle::after { content:"◀ ▶"; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+                   background:#fff; color:#000; font-size:11px; padding:4px 6px; border-radius:12px; white-space:nowrap; }
+  .label { position:absolute; top:8px; font-size:12px; background:rgba(0,0,0,.6); padding:3px 8px; border-radius:4px; }
+  .label.l { left:8px; } .label.r { right:8px; }
+  .box { position:absolute; border:2px solid var(--accent); border-radius:2px; cursor:pointer; }
+  .box.sel { border-color:#fff; box-shadow:0 0 0 2px var(--accent); }
+  .tools { display:flex; gap:12px; align-items:center; margin-top:8px; color:var(--sub); font-size:13px; }
+  .side { display:flex; flex-direction:column; gap:12px; min-width:0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .list { max-height:220px; overflow:auto; padding:4px; }
+  .item { display:flex; justify-content:space-between; gap:8px; padding:6px 8px; border-radius:5px; cursor:pointer; font-size:13px; }
+  .item:hover, .item.sel { background:#1b2740; }
+  .item b { color:var(--accent); font-weight:600; white-space:nowrap; }
+  .crops { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .crops figure { margin:0; } .crops img { width:100%; image-rendering:pixelated; border-radius:4px; }
+  .crops figcaption { font-size:11px; color:var(--sub); text-align:center; margin-top:2px; }
+  .ex { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+  .ex div { font-size:14px; line-height:1.7; }
+  .ex h4 { margin:0 0 4px; font-size:12px; color:var(--sub); font-weight:500; }
+  .ex .tr h4 { color:var(--ok); }
+  .ex .raw { white-space:pre-wrap; font-size:12px; line-height:1.5; color:var(--sub); max-height:180px; overflow:auto; }
+  .stats { display:flex; gap:20px; flex-wrap:wrap; padding:0 24px 24px; color:var(--sub); font-size:13px; }
+  .stats b { color:var(--text); font-size:18px; margin-left:4px; }
+  @media (max-width:900px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>2020 → <span>2026</span>　地球、変わったところ</h1>
+  <div style="color:var(--sub);font-size:13px">Sentinel-2の衛星画像をCVで比べ、Adaptionで育てたAIが解説します（一部）</div>
+</header>
+<div class="tabs" id="tabs"></div>
+<main>
+  <section>
+    <div class="viewer" id="viewer">
+      <img id="imgB" alt="2020年">
+      <img id="imgA" class="after" alt="2026年">
+      <img id="imgO" class="over" alt="変化の重ね図">
+      <div id="boxes"></div>
+      <div class="handle" id="handle"></div>
+      <div class="label l" id="lblB"></div><div class="label r" id="lblA"></div>
+    </div>
+    <div class="tools">
+      <label><input type="checkbox" id="ov"> 変化を色で表示</label>
+      <span>線を左右に動かすと、2020年と2026年を見比べられます</span>
+    </div>
+  </section>
+  <aside class="side">
+    <div class="card"><div style="font-size:13px;color:var(--sub);margin-bottom:6px">見つかった変化（面積の大きい順）</div>
+      <div class="list" id="list"></div></div>
+    <div class="card" id="detail"><div style="color:var(--sub);font-size:14px">変化を選ぶと、ここに解説が出ます</div></div>
+  </aside>
+</main>
+<div class="stats" id="stats"></div>
+<script src="data.js"></script>
+<script>
+const D = window.DATA || {places:[], stats:{}};
+let place = null, selected = null;
+const $ = id => document.getElementById(id);
+
+function fmtArea(m2){ return m2 >= 10000 ? (m2/10000).toFixed(1)+" ha" : m2.toLocaleString()+" m²"; }
+
+function showPlace(p){
+  place = p; selected = null;
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.key === p.key));
+  const base = `assets/${p.key}/`;
+  $("imgB").src = base+"before.png"; $("imgA").src = base+"after.png"; $("imgO").src = base+"overlay.png";
+  $("lblB").textContent = p.before_date; $("lblA").textContent = p.after_date;
+  $("list").innerHTML = p.changes.map((c,i) =>
+    `<div class="item" data-i="${i}"><span>${c.type}</span><b>${fmtArea(c.area_m2)}</b></div>`).join("");
+  $("list").querySelectorAll(".item").forEach(el => el.onclick = () => select(+el.dataset.i));
+  $("boxes").innerHTML = p.changes.slice(0, 30).map((c,i) => {
+    const [y1,x1,y2,x2] = c.box_px, W = p.width, H = p.height;
+    return `<div class="box" data-i="${i}" style="left:${x1/W*100}%;top:${y1/H*100}%;width:${(x2-x1)/W*100}%;height:${(y2-y1)/H*100}%"></div>`;
+  }).join("");
+  $("boxes").querySelectorAll(".box").forEach(el => el.onclick = e => { e.stopPropagation(); select(+el.dataset.i); });
+  if (!p.changes.length) {
+    const s = p.vlm_summary;
+    const ai = s && s.models && s.models.length ? vlmName(s.models[0]) : "画像AI";
+    const why = !s ? "" : s.false === s.candidates
+      ? `（候補${s.candidates}件はすべて${ai}が誤検出と判定）`
+      : `（候補${s.candidates}件のうち${s.false}件を${ai}が誤検出と判定）`;
+    const msg = `この期間に大きな変化は見つかりませんでした${why}`;
+    $("list").innerHTML = `<div style="padding:6px 8px;font-size:13px;line-height:1.7">${msg}</div>`;
+    $("detail").innerHTML = `<div style="font-size:14px;line-height:1.7">${msg}<br>
+      <span style="color:var(--sub)">線を左右に動かすと、2020年と2026年を見比べられます。</span></div>`;
+    return;
+  }
+  $("detail").innerHTML = '<div style="color:var(--sub);font-size:14px">変化を選ぶと、ここに解説が出ます</div>';
+}
+
+// 学習前のAIの出力（見出しや表の記号を含む）を、そのまま文字として見せる
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+// 判定に使った画像AIの名前（記録のモデルIDから）
+function vlmName(m){
+  m = (m || "").toLowerCase();
+  if (m.includes("gemma-4") || m.includes("gemma_4")) return "Gemma 4";
+  if (m.includes("gemma")) return "Gemma";
+  if (m.includes("qwen")) return "Qwen";
+  if (m.includes("gemini")) return "Gemini";
+  return "画像AI";
+}
+
+function select(i){
+  selected = i;
+  const c = place.changes[i], ex = place.explanations[c.id] || {};
+  document.querySelectorAll(".item,.box").forEach(el => el.classList.toggle("sel", +el.dataset.i === i));
+  const base = `assets/${place.key}/crops/${c.id}`;
+  $("detail").innerHTML = `
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px">
+      <b>${c.type}</b><span style="color:var(--accent)">${fmtArea(c.area_m2)}</span></div>
+    <div class="crops">
+      <figure><img src="${base}_before.png"><figcaption>${c.before_date}</figcaption></figure>
+      <figure><img src="${base}_after.png"><figcaption>${c.after_date}</figcaption></figure></div>
+    ${c.vlm ? `<div style="font-size:13px;color:var(--sub);margin:6px 0">${vlmName(c.vlm.model)}で画像を確認：${c.vlm.reason}${c.rule_type ? `（ルールの判定「${c.rule_type}」から修正）` : ""}</div>` : ""}
+    ${ex.trained
+      ? `<div class="ex"><div><h4>学習前のAI（Qwen3.5-4B そのまま）</h4>
+             <div class="raw">${esc(ex.base_model || ex.base || "—")}</div></div>
+           <div class="tr"><h4>Adaptionで育てたAI</h4>${ex.trained}</div></div>`
+      : `<div class="ex" style="grid-template-columns:1fr"><div><h4>解説</h4>${ex.base || "—"}</div></div>`}`;
+}
+
+// 見比べ用の線
+(function(){
+  const v = $("viewer"), h = $("handle"), a = $("imgA");
+  let drag = false;
+  const move = x => { const r = v.getBoundingClientRect(); const p = Math.min(1, Math.max(0, (x - r.left)/r.width));
+    h.style.left = p*100+"%"; a.style.clipPath = `inset(0 0 0 ${p*100}%)`; };
+  h.onpointerdown = e => { drag = true; h.setPointerCapture(e.pointerId); };
+  h.onpointermove = e => drag && move(e.clientX);
+  h.onpointerup = () => drag = false;
+  $("ov").onchange = e => v.classList.toggle("showover", e.target.checked);
+})();
+
+// Adaptionの数字
+(function(){
+  const s = D.stats || {}, out = [];
+  const q = (k, label) => { const v = s[k]; if (v && v.grade_before) out.push(`${label}<b>${v.grade_before} → ${v.grade_after}</b>`); };
+  q("own_id", "解説データの品質"); q("invent_id", "生成データの品質");
+  const a = s.autoscientist;
+  if (a && a.best_win_rate != null) out.push(`${a.status && a.status !== "completed" && a.status !== "succeeded" ? "学習中の勝率" : "学習後の勝率"}<b>${(a.best_win_rate*100).toFixed(1)}%</b>`);
+  if (a && a.model) out.push(`元のモデル<b>${a.model}</b>`);
+  $("stats").innerHTML = out.length ? "Adaption：" + out.map(x => `<span>${x}</span>`).join("") : "";
+})();
+
+$("tabs").innerHTML = D.places.map(p => `<button class="tab" data-key="${p.key}">${p.name}</button>`).join("");
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => showPlace(D.places.find(p => p.key === t.dataset.key)));
+if (D.places.length) showPlace(D.places[0]);
+else $("detail").innerHTML = "データがありません。README の手順で fetch → detect → build を実行してください。";
+</script>
+</body>
+</html>

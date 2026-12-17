@@ -1,0 +1,27 @@
+{
+ "invent_id": {
+  "grade_before": "B",
+  "grade_after": "B",
+  "score_before": 8.0,
+  "score_after": 7.9,
+  "percentile_after": 17.8,
+  "improvement_percent": -1.2
+ },
+ "own_id": {
+  "grade_before": "B",
+  "grade_after": "A",
+  "score_before": 7.0,
+  "score_after": 9.2,
+  "percentile_after": 33.0,
+  "improvement_percent": 31.4
+ },
+ "translated_id": null,
+ "autoscientist": {
+  "status": "succeeded",
+  "model": "Qwen/Qwen3.5-4B",
+  "best_win_rate": 0.6019,
+  "target_win_rate": 0.7,
+  "iterations_completed": 3.0,
+  "max_iterations": 3.0
+ }
+}
