@@ -10,6 +10,12 @@ BLUEPRINT = ("一般の人向けに、やさしい日本語で2〜3文。面積�
              "確実でないことは断定しない。")
 
 
+def record_key(ch):
+    """判定の記録・解説を、候補と照合するための鍵。
+    面積は補正前（メルカトル上）の値を使う。補正で area_m2 が変わっても、これまでの記録をそのまま使えるように"""
+    return [ch["type"], ch.get("area_m2_mercator", ch["area_m2"])]
+
+
 def make_prompt(ch, place_name=""):
     fea = {
         "場所": place_name or f"緯度{ch['lat']} 経度{ch['lon']}",

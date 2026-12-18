@@ -15,7 +15,7 @@ from pathlib import Path
 import requests
 
 from aoi import AOIS
-from prompting import SYSTEM, draft_completion, make_prompt
+from prompting import SYSTEM, draft_completion, make_prompt, record_key
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
@@ -54,7 +54,7 @@ def main():
     for ch in json.loads((d / "changes.json").read_text(encoding="utf-8"))[: a.top]:
         prompt = make_prompt(ch, place)
         # 検出をやり直すと同じIDでも中身が変わるので、種類と面積が同じときだけ前の説明を使う
-        key = [ch["type"], ch["area_m2"]]
+        key = record_key(ch)
         e = old.get(ch["id"], {}) if old.get(ch["id"], {}).get("key") == key else {}
         e["key"] = key
         out[ch["id"] ] = e

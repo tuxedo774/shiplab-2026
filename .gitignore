@@ -10,6 +10,10 @@ __pycache__/
 # 秘密
 .env
 *.env
+# 目視確認用の一覧（画像を埋め込んだ大きいHTML。通常はリポジトリの外の work/ に置く）
+work/
+review/
+review.html
 # 提出用の下書き（チーム情報を書き込むため公開しない）
 SUBMISSION.md
 # web/assets/ は画面の表示に必要なので含める（build_web.py が本物の変化の分だけコピーする）

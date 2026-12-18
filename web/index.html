@@ -44,6 +44,7 @@
   .ex div { font-size:14px; line-height:1.7; }
   .ex h4 { margin:0 0 4px; font-size:12px; color:var(--sub); font-weight:500; }
   .ex .tr h4 { color:var(--ok); }
+  .ex .note { font-size:11px; color:var(--sub); margin-top:4px; }
   .ex .raw { white-space:pre-wrap; font-size:12px; line-height:1.5; color:var(--sub); max-height:180px; overflow:auto; }
   .stats { display:flex; gap:20px; flex-wrap:wrap; padding:0 24px 24px; color:var(--sub); font-size:13px; }
   .stats b { color:var(--text); font-size:18px; margin-left:4px; }
@@ -115,6 +116,27 @@ function showPlace(p){
   $("detail").innerHTML = '<div style="color:var(--sub);font-size:14px">変化を選ぶと、ここに解説が出ます</div>';
 }
 
+// 解説文の中の面積を、一覧と同じ正しい面積（地上の面積）に置き換え、「約41.4ha」の形にそろえる。
+// 解説文は補正前（メルカトル上）の面積で書かれているので、文中の数字は使わず truth（c.area_m2）を出す。
+// 表示のときだけで、元の文（explanations.json）は書き換えない
+function normArea(t, truth){
+  if (!t) return t;
+  const fmt0 = m2 => m2 >= 10000 ? `約${(m2/10000).toFixed(1)}ha` : `約${Math.round(m2).toLocaleString()}m²`;
+  const fmt = m2 => fmt0(truth ?? m2);
+  const U = "(?:平方メートル|m²|㎡|m2)";
+  return t
+    // 「約 4.46 ヘクタール（44,600㎡）」のように ha のあとに括弧で m² が続くときは括弧ごと1つにする
+    .replace(new RegExp(`約?\\s*([\\d.]+)\\s*(?:ヘクタール|ha)\\s*[（(]\\s*約?\\s*([\\d,]+)\\s*${U}\\s*[)）]`, "g"),
+             (_, ha, m2) => fmt(+m2.replace(/,/g, "")))
+    // 「約 58 万 7400 平方メートル」
+    .replace(new RegExp(`約?\\s*(\\d+)\\s*万\\s*(\\d{1,4})?\\s*${U}`, "g"),
+             (_, man, rest) => fmt(+man * 10000 + (+rest || 0)))
+    // 「約 99,500 m²」「56,700㎡」
+    .replace(new RegExp(`約?\\s*(\\d{1,3}(?:,\\d{3})+|\\d+)\\s*${U}`, "g"), (_, n) => fmt(+n.replace(/,/g, "")))
+    // 「約 4.46 ヘクタール」
+    .replace(/約?\s*(\d+(?:\.\d+)?)\s*(?:ヘクタール|ha)(?![a-z])/g, (_, ha) => fmt(+ha * 10000));
+}
+
 // 学習前のAIの出力（見出しや表の記号を含む）を、そのまま文字として見せる
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
@@ -142,9 +164,10 @@ function select(i){
     ${c.vlm ? `<div style="font-size:13px;color:var(--sub);margin:6px 0">${vlmName(c.vlm.model)}で画像を確認：${c.vlm.reason}${c.rule_type ? `（ルールの判定「${c.rule_type}」から修正）` : ""}</div>` : ""}
     ${ex.trained
       ? `<div class="ex"><div><h4>学習前のAI（Qwen3.5-4B そのまま）</h4>
-             <div class="raw">${esc(ex.base_model || ex.base || "—")}</div></div>
-           <div class="tr"><h4>Adaptionで育てたAI</h4>${ex.trained}</div></div>`
-      : `<div class="ex" style="grid-template-columns:1fr"><div><h4>解説</h4>${ex.base || "—"}</div></div>`}`;
+             <div class="raw">${esc(ex.base_model || ex.base || "—")}</div>
+             <div class="note">※ 生の出力のため、面積は補正前の値です</div></div>
+           <div class="tr"><h4>Adaptionで育てたAI</h4>${normArea(ex.trained, c.area_m2)}</div></div>`
+      : `<div class="ex" style="grid-template-columns:1fr"><div><h4>解説</h4>${normArea(ex.base, c.area_m2) || "—"}</div></div>`}`;
 }
 
 // 見比べ用の線

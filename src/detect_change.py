@@ -67,6 +67,8 @@ def classify(before, after):
 
 
 # 種類ごとの最小面積（m²）。畑や影の細かい誤検出が出やすい種類は大きめに
+# 注: この足切りは Web メルカトル上の m²（画素数×100）で比べている。地上ではこの約0.7倍（日本付近）。
+#     候補の顔ぶれを変えないよう、足切りはこのままにしている
 MIN_AREA = {1: 10000, 2: 3000, 3: 3000, 4: 3000, 5: 10000, 6: 10000, 7: 10000}
 
 
@@ -120,10 +122,13 @@ def run(key):
         for i, sl in enumerate(ndimage.find_objects(lab), 1):
             m = lab[sl] == i
             masks.append((sl, m))
-            area = float(m.sum() * px_area)
             box = (sl[0].start, sl[1].start, sl[0].stop, sl[1].stop)
             cy, cx = ndimage.center_of_mass(lab == i)
             lon, lat = pixel_to_lonlat(meta_a, cx, cy)
+            # 画素は Web メルカトルで10m四方。メルカトルは緯度 φ で長さが 1/cos φ 倍に伸びるので、
+            # 地上の面積は 画素数×100 に cos²φ を掛けたもの（候補の重心の緯度で補正）
+            area_merc = float(m.sum() * px_area)
+            area = area_merc * math.cos(math.radians(lat)) ** 2
             stat = {k: [round(float(ib[k][sl][m].mean()), 3), round(float(ia[k][sl][m].mean()), 3)]
                     for k in ("ndvi", "ndbi", "mndwi", "bright")}
             cid = f"{key}-{len(changes) + 1:03d}"
@@ -131,12 +136,15 @@ def run(key):
             Image.fromarray(crop(rgb_a, box)).save(d / "crops" / f"{cid}_after.png")
             changes.append({
                 "id": cid, "type": name, "class": c, "area_m2": round(area),
+                # 補正前の値。判定の記録・解説の照合（key）に使う。表示には使わない
+                "area_m2_mercator": round(area_merc),
                 "lat": round(lat, 5), "lon": round(lon, 5),
                 "box_px": [int(v) for v in box],
                 "before_date": meta_b["date"], "after_date": meta_a["date"],
                 "indices_before_after": stat,
             })
-    order = sorted(range(len(changes)), key=lambda k: -changes[k]["area_m2"])
+    # 並び（= idmap の番号）は画素数の多い順。補正の cos² は場所でわずかに違うので、補正前の値で並べる
+    order = sorted(range(len(changes)), key=lambda k: -changes[k]["area_m2_mercator"])
     idmap = np.zeros(cls.shape, np.int32)  # 0=変化なし、k=changes の k 番目（1始まり）
     for rank, k in enumerate(order, 1):
         sl, m = masks[k]

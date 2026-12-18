@@ -33,6 +33,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 
 from detect_change import CLASSES
+from prompting import record_key
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 NAMES = [name for name, _ in CLASSES.values()]
@@ -165,7 +166,7 @@ def main():
     client = None
     jobs = []
     if a.apply_only:
-        undone = [ch["id"] for ch in todo if log.get(ch["id"], {}).get("key") != [ch["type"], ch["area_m2"]]]
+        undone = [ch["id"] for ch in todo if log.get(ch["id"], {}).get("key") != record_key(ch)]
         if undone:
             sys.exit(f"{a.log} に判定のない候補が {len(undone)} 件あります（例: {undone[:3]}）。"
                      "Colab で続きを回してから、もう一度実行してください")
@@ -180,7 +181,7 @@ def main():
     (d / "vlm_inputs").mkdir(exist_ok=True)
 
     for n, ch in enumerate(todo_api, 1):
-        key = [ch["type"], ch["area_m2"]]
+        key = record_key(ch)
         if log.get(ch["id"], {}).get("key") == key:
             continue  # 判定済み
         img = compose(panel(rgb_b, idmap, ch["rank"], ch["box_px"]),
