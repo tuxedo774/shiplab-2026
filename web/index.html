@@ -137,6 +137,15 @@ function normArea(t, truth){
     .replace(/約?\s*(\d+(?:\.\d+)?)\s*(?:ヘクタール|ha)(?![a-z])/g, (_, ha) => fmt(+ha * 10000));
 }
 
+// 解説を書いたモデルが、画面下の数字（今採用している学習）と違うときは注記する
+function prevModelNote(ex){
+  const cur = ((D.stats || {}).autoscientist || {}).model || "";
+  const by = (ex.models || {}).trained || "";
+  if (!cur || !by || by.includes(cur)) return "";
+  const base = by.split(" ")[0].replace(/^.*\//, "");
+  return `<div class="note">※ この解説は前のモデル（${base}）が書いたものです</div>`;
+}
+
 // 学習前のAIの出力（見出しや表の記号を含む）を、そのまま文字として見せる
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
@@ -166,7 +175,7 @@ function select(i){
       ? `<div class="ex"><div><h4>学習前のAI（Qwen3.5-4B そのまま）</h4>
              <div class="raw">${esc(ex.base_model || ex.base || "—")}</div>
              <div class="note">※ 生の出力のため、面積は補正前の値です</div></div>
-           <div class="tr"><h4>Adaptionで育てたAI</h4>${normArea(ex.trained, c.area_m2)}</div></div>`
+           <div class="tr"><h4>Adaptionで育てたAI</h4>${normArea(ex.trained, c.area_m2)}${prevModelNote(ex)}</div></div>`
       : `<div class="ex" style="grid-template-columns:1fr"><div><h4>解説</h4>${normArea(ex.base, c.area_m2) || "—"}</div></div>`}`;
 }
 

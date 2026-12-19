@@ -37,17 +37,24 @@ ShipLab Hackathon（テーマ「2026」）で作った試作です。
   - 候補の最小面積の足切りは、補正前の値のまま比べています（候補の顔ぶれを変えないため）。
 
 ### Adaption で学習した解説AI
-- **元のモデル:** Qwen/Qwen3.5-4B（LoRA）
+- **元のモデル:** Qwen/Qwen3.5-2B(LoRA)
 - **学習データ:** 約1,700行
-  - Adaption で生成した日本語の解説 1,500行
-  - 自分の検出結果から作った解説 74件（3回くり返して重みを付けた）
-- **AutoScientist の勝率（元のモデルに対して）:** 60.2%（目標 70%、3回試行）
-  - 1回目は gpt-oss-20b（英訳データ入り）で、勝率は 49.8% でした。
-- **自分の検出結果から作った解説データの品質（Adaption の評価）:** B → A（7.0 → 9.2）
-- **学習前と学習後の比較:** 夢洲と菊陽の上位3件ずつで比べました（`notebooks/explain_compare.ipynb`）。
-  - 学習前は見出しや表のある長い文で、300トークンで途中で切れました。
-  - 学習後は面積と年を入れた2〜3文になりました。
-  - 画面では、この6件だけ学習前と学習後を並べて表示します。ほかの件は定型の文です。
+  - Adaption で作った日本語の解説 1,500行
+  - 自分の検出結果から作った解説 74件(3回くり返して入れた)
+- **勝率:** 72.0%(目標70%)
+  - Adaption が学習データから作ったテストで、元のモデルに勝った割合です。
+- **これまでの勝率:**
+  - gpt-oss-20b:49.8%
+  - Qwen3.5-4B:60.2%
+  - Qwen3.5-2B:72.0%
+  - データが同じでも、小さいモデルの方が伸びました。
+  - 生成データの答えを短く書き直すと、勝率は下がりました。
+- **解説データの品質:** B → A(Adaption の評価)
+- **学習前と学習後の比較:** 夢洲と菊陽の上位3件ずつで比べました(`notebooks/explain_compare.ipynb`)。
+  - 学習前は、見出しや表のある長い文で、途中で切れました。
+  - 学習後は、面積と年を入れた2〜3文になりました。
+  - この6件の解説は、前のモデル(Qwen3.5-4B)が書いたものです。
+  - 画面では、この6件だけ学習前と学習後を並べています。ほかは決まった形の文です。
 
 ## 動かし方（Windows / PowerShell の例）
 ```
@@ -78,7 +85,7 @@ python src/build_web.py                # web/index.html をブラウザで開く
 ```
 python src/adaption_pipeline.py records                        # 自分の検出結果から学習データを作る
 python src/adaption_pipeline.py adapt-own [--go]               # 解説文を整える
-python src/adaption_pipeline.py train --ja-only --model Qwen/Qwen3.5-4B [--go]
+python src/adaption_pipeline.py train --ja-only --model Qwen/Qwen3.5-2B [--go]
 python src/adaption_pipeline.py status                         # 勝率など → web/stats.json
 python src/adaption_pipeline.py download-model                 # 学習済みアダプタ → models/
 ```
